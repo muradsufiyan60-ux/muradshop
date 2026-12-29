@@ -2,7 +2,7 @@
   "name": "amano-suq",
   "version": "1.0.0",
   "private": true,
-  "description": "Amano Suq - Grocery Inventory and Business Management System",
+  "description": "Murad Shop - Grocery Inventory and Business Management System",
   "workspaces": [
     "client",
     "server"

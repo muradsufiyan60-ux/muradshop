@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="shopBg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#047857" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#shopBg)" />
+  <!-- Storefront awning -->
+  <path
+    d="M15 24L18.5 15.5C19.1 14 20.5 13 22.1 13H41.9C43.5 13 44.9 14 45.5 15.5L49 24"
+    stroke="#FFFFFF"
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M13 24H51V26.5C51 29.5 48.5 32 45.5 32C42.5 32 40 29.5 40 26.5C40 29.5 37.5 32 34.5 32C31.5 32 29 29.5 29 26.5C29 29.5 26.5 32 23.5 32C20.5 32 18 29.5 18 26.5C18 29.5 15.5 32 13 32V24Z"
+    fill="#FFFFFF"
+    fill-opacity="0.96"
+  />
+  <!-- Shop body -->
+  <path
+    d="M17 32V48C17 49.6569 18.3431 51 20 51H44C45.6569 51 47 49.6569 47 48V32"
+    stroke="#FFFFFF"
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Shop door / display window -->
+  <rect x="26" y="38" width="12" height="13" rx="2" fill="#FFFFFF" fill-opacity="0.92" />
+</svg>

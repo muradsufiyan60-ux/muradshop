@@ -27,7 +27,7 @@ import {
   User as UserIcon,
   Menu,
   X,
-  ShoppingBasket,
+  Store,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -193,7 +193,7 @@ export function AppLayout() {
         <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-3.5">
           <Link to="/" className="flex items-center gap-2.5 overflow-hidden">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-              <ShoppingBasket className="h-5 w-5" />
+              <Store className="h-5 w-5" />
             </div>
             {!collapsed ? (
               <div className="min-w-0">
@@ -255,7 +255,7 @@ export function AppLayout() {
             <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-4">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <ShoppingBasket className="h-5 w-5" />
+                  <Store className="h-5 w-5" />
                 </div>
                 <span className="text-base font-bold">{businessName}</span>
               </div>

@@ -1,4 +1,5 @@
 const API_BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
+export const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -50,6 +51,12 @@ function buildUrl(path: string, params?: RequestOptions['params']): string {
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
   const { body, params, headers, ...init } = options;
+
+  if (IS_DEMO_MODE) {
+    const { handleDemoRequest } = await import('./demoApi');
+    return handleDemoRequest<T>(path, init.method || 'GET', body, params);
+  }
+
   const url = buildUrl(path, params);
 
   const response = await fetch(url, {
