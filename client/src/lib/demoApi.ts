@@ -1,4 +1,4 @@
-import type { ApiResponse } from './api';
+import { ApiError, type ApiResponse } from './api';
 import type { AuthUser, BusinessSettingsDTO } from '@/types/auth';
 
 const STORAGE_KEY = 'muradshop-demo-state-v1';
@@ -43,6 +43,98 @@ const ALL_PERMISSIONS = [
   'activity_logs:view',
   'settings:view',
   'settings:manage',
+];
+
+const PERM_ID_BY_CODE = new Map(ALL_PERMISSIONS.map((code, idx) => [code, idx + 1]));
+
+function permIds(codes: string[]): number[] {
+  return codes.map((c) => PERM_ID_BY_CODE.get(c)).filter((id): id is number => Boolean(id));
+}
+
+const DEFAULT_DEMO_ROLES = [
+  {
+    id: 1,
+    name: 'Administrator',
+    description: 'Full access to the entire system, users, permissions, financial reports, and settings.',
+    isSystem: true,
+    permissionIds: ALL_PERMISSIONS.map((_, i) => i + 1),
+  },
+  {
+    id: 2,
+    name: 'Manager',
+    description: 'Manage inventory, products, categories, suppliers, purchases, sales, expenses, and operational reports.',
+    isSystem: true,
+    permissionIds: permIds([
+      'dashboard:view',
+      'products:view',
+      'products:manage',
+      'products:import_export',
+      'categories:view',
+      'categories:manage',
+      'inventory:view',
+      'inventory:adjust',
+      'batches:view',
+      'batches:manage',
+      'suppliers:view',
+      'suppliers:manage',
+      'purchases:view',
+      'purchases:manage',
+      'purchases:receive',
+      'purchases:return',
+      'purchases:pay',
+      'sales:view',
+      'sales:create',
+      'sales:discount',
+      'sales:refund',
+      'sales:cancel',
+      'customers:view',
+      'customers:manage',
+      'customers:payments',
+      'expenses:view',
+      'expenses:manage',
+      'reports:view',
+      'reports:export',
+      'notifications:view',
+      'notifications:manage',
+      'settings:view',
+    ]),
+  },
+  {
+    id: 3,
+    name: 'Cashier',
+    description: 'Process sales, view available products and sales history, and collect customer payments.',
+    isSystem: true,
+    permissionIds: permIds([
+      'dashboard:view',
+      'products:view',
+      'categories:view',
+      'sales:view',
+      'sales:create',
+      'customers:view',
+      'customers:manage',
+      'customers:payments',
+      'notifications:view',
+    ]),
+  },
+  {
+    id: 4,
+    name: 'Storekeeper',
+    description: 'Manage incoming stock, monitor inventory, record stock adjustments, and track expiration batches.',
+    isSystem: true,
+    permissionIds: permIds([
+      'dashboard:view',
+      'products:view',
+      'categories:view',
+      'inventory:view',
+      'inventory:adjust',
+      'batches:view',
+      'batches:manage',
+      'suppliers:view',
+      'purchases:view',
+      'purchases:receive',
+      'notifications:view',
+    ]),
+  },
 ];
 
 function offsetDateStr(days: number): string {
@@ -276,6 +368,7 @@ interface DemoState {
     roleName: string;
     isActive: boolean;
     canOverrideNegativeStock: boolean;
+    password?: string;
     lastLoginAt: string | null;
     createdAt: string;
   }>;
@@ -565,21 +658,37 @@ function createInitialState(): DemoState {
       { id: 1, userId: 1, userName: 'Murad Sufiyan', userEmail: 'admin@muradshop.demo', action: 'USER_LOGIN', module: 'auth', entityType: 'user', entityId: 1, entityLabel: 'admin@muradshop.demo', details: null, ipAddress: '127.0.0.1', createdAt: now },
     ],
     users: [
-      { id: 1, fullName: 'Murad Sufiyan', email: 'admin@muradshop.demo', phone: '+251 911 000 000', roleId: 1, roleName: 'Administrator', isActive: true, canOverrideNegativeStock: true, lastLoginAt: now, createdAt: offsetIso(-30) },
-      { id: 2, fullName: 'Sara Cashier', email: 'cashier@muradshop.demo', phone: '+251 922 111 222', roleId: 3, roleName: 'Cashier', isActive: true, canOverrideNegativeStock: false, lastLoginAt: offsetIso(-1), createdAt: offsetIso(-20) },
+      { id: 1, fullName: 'Murad Sufiyan', email: 'admin@muradshop.demo', phone: '+251 911 000 000', roleId: 1, roleName: 'Administrator', isActive: true, canOverrideNegativeStock: true, password: 'DemoAdmin123!', lastLoginAt: now, createdAt: offsetIso(-30) },
+      { id: 2, fullName: 'Sara Cashier', email: 'cashier@muradshop.demo', phone: '+251 922 111 222', roleId: 3, roleName: 'Cashier', isActive: true, canOverrideNegativeStock: false, password: 'DemoAdmin123!', lastLoginAt: offsetIso(-1), createdAt: offsetIso(-20) },
     ],
-    roles: [
-      { id: 1, name: 'Administrator', description: 'Full system access', isSystem: true, permissionIds: ALL_PERMISSIONS.map((_, i) => i + 1) },
-      { id: 2, name: 'Manager', description: 'Operations and inventory management', isSystem: true, permissionIds: [1, 2, 3, 5, 6, 7, 8] },
-      { id: 3, name: 'Cashier', description: 'POS sales and customer collection', isSystem: true, permissionIds: [1, 2, 19, 20, 24] },
-    ],
+    roles: DEFAULT_DEMO_ROLES.map((r) => ({ ...r, permissionIds: [...r.permissionIds] })),
   };
+}
+
+function getDemoPermissionsForRole(state: DemoState, roleId: number): string[] {
+  const role = state.roles.find((r) => r.id === roleId);
+  if (!role) return [];
+  return role.permissionIds
+    .map((pid) => ALL_PERMISSIONS[pid - 1])
+    .filter((code): code is string => Boolean(code));
+}
+
+function normalizeDemoState(state: DemoState): DemoState {
+  if (!state.roles.some((r) => r.id === 4)) {
+    const storekeeper = DEFAULT_DEMO_ROLES.find((r) => r.id === 4);
+    if (storekeeper) state.roles.push({ ...storekeeper, permissionIds: [...storekeeper.permissionIds] });
+  }
+  state.users = state.users.map((u) => ({
+    ...u,
+    password: u.password || 'DemoAdmin123!',
+  }));
+  return state;
 }
 
 function loadState(): DemoState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as DemoState;
+    if (raw) return normalizeDemoState(JSON.parse(raw) as DemoState);
   } catch {
     // ignore corrupt storage
   }
@@ -630,12 +739,57 @@ export async function handleDemoRequest<T>(
 
   // Auth
   if (cleanPath === '/auth/me') {
-    if (!state.loggedIn) throw new Error('Authentication required');
+    if (!state.loggedIn) throw new ApiError('Authentication required', 401, 'UNAUTHORIZED');
+    const currentRecord = state.users.find((u) => u.id === state.user.id);
+    if (currentRecord) {
+      if (!currentRecord.isActive) {
+        state.loggedIn = false;
+        saveState(state);
+        throw new ApiError('Account is inactive', 401, 'UNAUTHORIZED');
+      }
+      state.user = {
+        ...state.user,
+        fullName: currentRecord.fullName,
+        email: currentRecord.email,
+        phone: currentRecord.phone,
+        roleId: currentRecord.roleId,
+        roleName: state.roles.find((r) => r.id === currentRecord.roleId)?.name || currentRecord.roleName,
+        canOverrideNegativeStock: currentRecord.canOverrideNegativeStock,
+        permissions: getDemoPermissionsForRole(state, currentRecord.roleId),
+      };
+    }
     return ok({ user: state.user }) as ApiResponse<T>;
   }
   if (cleanPath === '/auth/login' && method === 'POST') {
+    const b = (body || {}) as { email?: string; password?: string };
+    const emailNorm = b.email?.trim().toLowerCase() || '';
+    const isOneClickDemo = b.password === 'demo-preview-session';
+    const matched = isOneClickDemo
+      ? state.users[0]
+      : state.users.find((u) => u.email.toLowerCase() === emailNorm);
+
+    if (!matched || (!isOneClickDemo && (matched.password || 'DemoAdmin123!') !== (b.password || ''))) {
+      throw new ApiError('Invalid email or password', 401, 'UNAUTHORIZED');
+    }
+    if (!matched.isActive) {
+      throw new ApiError('Your account has been deactivated. Contact an administrator.', 401, 'UNAUTHORIZED');
+    }
+
+    const nowIso = new Date().toISOString();
+    matched.lastLoginAt = nowIso;
+    const roleName = state.roles.find((r) => r.id === matched.roleId)?.name || matched.roleName;
+    state.user = {
+      id: matched.id,
+      fullName: matched.fullName,
+      email: matched.email,
+      phone: matched.phone,
+      roleId: matched.roleId,
+      roleName,
+      canOverrideNegativeStock: matched.canOverrideNegativeStock,
+      permissions: getDemoPermissionsForRole(state, matched.roleId),
+      lastLoginAt: nowIso,
+    };
     state.loggedIn = true;
-    state.user.lastLoginAt = new Date().toISOString();
     saveState(state);
     return ok({ user: state.user }) as ApiResponse<T>;
   }
@@ -1586,9 +1740,117 @@ export async function handleDemoRequest<T>(
       })),
     }) as ApiResponse<T>;
   }
+  if (cleanPath.startsWith('/users/roles/') && cleanPath.endsWith('/permissions') && method === 'PUT') {
+    const roleId = Number(cleanPath.split('/')[3]);
+    const permIdsList = ((body as { permissionIds?: number[] })?.permissionIds) ?? [];
+    state.roles = state.roles.map((r) =>
+      r.id === roleId ? { ...r, permissionIds: permIdsList } : r
+    );
+    if (state.user.roleId === roleId) {
+      state.user.permissions = getDemoPermissionsForRole(state, roleId);
+    }
+    saveState(state);
+    return ok({
+      roles: state.roles,
+      permissions: ALL_PERMISSIONS.map((code, idx) => ({
+        id: idx + 1,
+        code,
+        name: code.replace(/[:_]/g, ' '),
+        module: code.split(':')[0],
+        description: null,
+      })),
+    }) as ApiResponse<T>;
+  }
   if (cleanPath === '/users') {
-    const paged = paginate(state.users, Number(q.page || 1), Number(q.limit || 15));
+    if (method === 'POST') {
+      const b = (body || {}) as {
+        fullName: string;
+        email: string;
+        phone?: string | null;
+        password: string;
+        roleId: number;
+        isActive?: boolean;
+        canOverrideNegativeStock?: boolean;
+      };
+      const emailNorm = b.email.trim().toLowerCase();
+      if (state.users.some((u) => u.email.toLowerCase() === emailNorm)) {
+        throw new ApiError('A user with this email already exists', 409, 'CONFLICT');
+      }
+      const roleRow = state.roles.find((r) => r.id === Number(b.roleId));
+      if (!roleRow) {
+        throw new ApiError('Role not found', 404, 'NOT_FOUND');
+      }
+      const created = {
+        id: Math.max(0, ...state.users.map((u) => u.id)) + 1,
+        fullName: b.fullName.trim(),
+        email: emailNorm,
+        phone: b.phone ?? null,
+        roleId: roleRow.id,
+        roleName: roleRow.name,
+        isActive: b.isActive ?? true,
+        canOverrideNegativeStock: Boolean(b.canOverrideNegativeStock),
+        password: b.password,
+        lastLoginAt: null,
+        createdAt: new Date().toISOString(),
+      };
+      state.users.push(created);
+      saveState(state);
+      const { password: _pw, ...safeUser } = created;
+      return ok(safeUser) as ApiResponse<T>;
+    }
+
+    let list = state.users.map(({ password: _pw, ...u }) => u);
+    if (q.roleId) list = list.filter((u) => u.roleId === Number(q.roleId));
+    if (q.isActive && q.isActive !== 'all') {
+      list = list.filter((u) => String(u.isActive) === q.isActive);
+    }
+    if (q.search) {
+      const s = q.search.toLowerCase();
+      list = list.filter(
+        (u) => u.fullName.toLowerCase().includes(s) || u.email.toLowerCase().includes(s)
+      );
+    }
+    const paged = paginate(list, Number(q.page || 1), Number(q.limit || 15));
     return ok(paged.data, paged.meta) as ApiResponse<T>;
+  }
+  if (cleanPath.startsWith('/users/') && method === 'PATCH') {
+    const id = Number(cleanPath.split('/')[2]);
+    const b = (body || {}) as {
+      fullName?: string;
+      email?: string;
+      phone?: string | null;
+      roleId?: number;
+      isActive?: boolean;
+      canOverrideNegativeStock?: boolean;
+      password?: string;
+    };
+    const existing = state.users.find((u) => u.id === id);
+    if (!existing) throw new ApiError('User not found', 404, 'NOT_FOUND');
+
+    if (b.email !== undefined) {
+      const nextEmail = b.email.trim().toLowerCase();
+      if (state.users.some((u) => u.id !== id && u.email.toLowerCase() === nextEmail)) {
+        throw new ApiError('A user with this email already exists', 409, 'CONFLICT');
+      }
+      existing.email = nextEmail;
+    }
+    if (b.fullName !== undefined) existing.fullName = b.fullName.trim();
+    if (b.phone !== undefined) existing.phone = b.phone;
+    if (b.roleId !== undefined) {
+      const r = state.roles.find((role) => role.id === Number(b.roleId));
+      if (!r) throw new ApiError('Role not found', 404, 'NOT_FOUND');
+      existing.roleId = r.id;
+      existing.roleName = r.name;
+    }
+    if (b.isActive !== undefined) existing.isActive = b.isActive;
+    if (b.canOverrideNegativeStock !== undefined) {
+      existing.canOverrideNegativeStock = b.canOverrideNegativeStock;
+    }
+    if (b.password) existing.password = b.password;
+
+    saveState(state);
+    const { password: _pw, ...safeUser } = existing;
+    return ok(safeUser) as ApiResponse<T>;
   }
   if (cleanPath === '/activity-logs') {
     const paged = paginate(state.activityLogs, Number(q.page || 1), Number(q.limit || 20));

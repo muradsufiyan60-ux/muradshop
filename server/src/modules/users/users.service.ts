@@ -125,14 +125,29 @@ export async function updateUser(
     throw new BadRequestError('You cannot deactivate your own account');
   }
 
-  if (input.roleId) {
-    const [roleRow] = await db.select().from(roles).where(eq(roles.id, input.roleId)).limit(1);
-    if (!roleRow) throw new NotFoundError('Role not found');
+  let emailNormalized: string | undefined;
+  if (input.email !== undefined) {
+    emailNormalized = input.email.trim().toLowerCase();
+    if (emailNormalized !== existing.email) {
+      const [conflict] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, emailNormalized))
+        .limit(1);
+      if (conflict) {
+        throw new ConflictError('A user with this email already exists');
+      }
+    }
   }
+
+  const targetRoleId = input.roleId ?? existing.roleId;
+  const [roleRow] = await db.select().from(roles).where(eq(roles.id, targetRoleId)).limit(1);
+  if (!roleRow) throw new NotFoundError('Role not found');
 
   const shouldBumpTokenVersion =
     input.isActive === false ||
     (input.roleId !== undefined && input.roleId !== existing.roleId) ||
+    (emailNormalized !== undefined && emailNormalized !== existing.email) ||
     Boolean(input.password);
 
   const passwordHash = input.password ? await hashPassword(input.password) : undefined;
@@ -141,6 +156,7 @@ export async function updateUser(
     .update(users)
     .set({
       ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
+      ...(emailNormalized !== undefined ? { email: emailNormalized } : {}),
       ...(input.phone !== undefined ? { phone: input.phone } : {}),
       ...(input.roleId !== undefined ? { roleId: input.roleId } : {}),
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
@@ -179,7 +195,7 @@ export async function updateUser(
     ipAddress,
   });
 
-  return updated;
+  return { ...updated, roleName: roleRow.name };
 }
 
 export async function listRolesWithPermissions() {

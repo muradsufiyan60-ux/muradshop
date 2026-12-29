@@ -14,6 +14,7 @@ const adminAgent = request.agent(app);
 const cashierAgent = request.agent(app);
 
 describe('Phase 5 — Users, RBAC Enforcement, Notifications, Activity Logs & Settings', () => {
+  let managerRoleId = 0;
   let cashierRoleId = 0;
 
   beforeAll(async () => {
@@ -24,10 +25,15 @@ describe('Phase 5 — Users, RBAC Enforcement, Notifications, Activity Logs & Se
       .select()
       .from(roles)
       .where(eq(roles.name, SYSTEM_ROLES.ADMINISTRATOR));
+    const [managerRole] = await db
+      .select()
+      .from(roles)
+      .where(eq(roles.name, SYSTEM_ROLES.MANAGER));
     const [cashierRole] = await db
       .select()
       .from(roles)
       .where(eq(roles.name, SYSTEM_ROLES.CASHIER));
+    managerRoleId = managerRole.id;
     cashierRoleId = cashierRole.id;
 
     const pw = 'AdminTestPass123!';
@@ -115,5 +121,67 @@ describe('Phase 5 — Users, RBAC Enforcement, Notifications, Activity Logs & Se
     const logs = await adminAgent.get('/api/activity-logs?limit=20');
     expect(logs.status).toBe(200);
     expect(logs.body.data.length).toBeGreaterThan(0);
+  });
+
+  it('allows Administrator to create Manager and Cashier (Cash Collector) accounts and sign them in', async () => {
+    const suffix = Date.now();
+    const managerEmail = `manager.${suffix}@test.local`;
+    const collectorEmail = `collector.${suffix}@test.local`;
+
+    const mgrCreate = await adminAgent.post('/api/users').send({
+      fullName: 'Shop Manager',
+      email: managerEmail,
+      password: 'managerpass1',
+      roleId: managerRoleId,
+      isActive: true,
+    });
+    expect(mgrCreate.status).toBe(201);
+    expect(mgrCreate.body.data.roleName).toBe(SYSTEM_ROLES.MANAGER);
+
+    const colCreate = await adminAgent.post('/api/users').send({
+      fullName: 'Cash Collector',
+      email: collectorEmail,
+      password: 'collector1',
+      roleId: cashierRoleId,
+      isActive: true,
+    });
+    expect(colCreate.status).toBe(201);
+    expect(colCreate.body.data.roleName).toBe(SYSTEM_ROLES.CASHIER);
+
+    const mgrLogin = await request(app).post('/api/auth/login').send({
+      email: managerEmail,
+      password: 'managerpass1',
+    });
+    expect(mgrLogin.status).toBe(200);
+    expect(mgrLogin.body.data.user.roleName).toBe(SYSTEM_ROLES.MANAGER);
+
+    const colLogin = await request(app).post('/api/auth/login').send({
+      email: collectorEmail,
+      password: 'collector1',
+    });
+    expect(colLogin.status).toBe(200);
+    expect(colLogin.body.data.user.roleName).toBe(SYSTEM_ROLES.CASHIER);
+    expect(colLogin.body.data.user.permissions).toContain('customers:payments');
+
+    // Admin updates collector email & resets password
+    const updatedCollectorEmail = `collector.updated.${suffix}@test.local`;
+    const patchRes = await adminAgent.patch(`/api/users/${colCreate.body.data.id}`).send({
+      email: updatedCollectorEmail,
+      password: 'newcollector2',
+    });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.data.email).toBe(updatedCollectorEmail);
+
+    const oldLogin = await request(app).post('/api/auth/login').send({
+      email: collectorEmail,
+      password: 'collector1',
+    });
+    expect(oldLogin.status).toBe(401);
+
+    const newLogin = await request(app).post('/api/auth/login').send({
+      email: updatedCollectorEmail,
+      password: 'newcollector2',
+    });
+    expect(newLogin.status).toBe(200);
   });
 });

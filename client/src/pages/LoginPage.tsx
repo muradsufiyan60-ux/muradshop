@@ -168,14 +168,14 @@ export function LoginPage() {
         <Card className="shadow-md">
           <CardHeader className="space-y-1">
             <CardTitle className="text-xl">
-              {isInitialSetupMode ? 'Create Administrator Account' : 'Sign in to your account'}
+              {isInitialSetupMode ? 'Admin Sign In & Setup' : 'Sign in to your account'}
             </CardTitle>
             <CardDescription>
               {IS_DEMO_MODE
-                ? 'Interactive preview with pre-loaded grocery analytics and POS data.'
+                ? 'Interactive preview with Admin, Manager, and Cashier (Cash Collector) roles.'
                 : isInitialSetupMode
-                  ? 'Your cloud database is connected. Set up your primary administrator login to begin.'
-                  : 'Enter your staff credentials to access inventory, sales, and operations.'}
+                  ? 'First-time launch on this cloud database: enter your Admin email and password to activate your account and sign in.'
+                  : 'Sign in with your Admin, Manager, or Cashier (Cash Collector) credentials.'}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -186,7 +186,7 @@ export function LoginPage() {
                   <div>
                     <p className="font-semibold">Live Demo Preview Mode</p>
                     <p className="text-muted-foreground">
-                      Demo credentials are pre-filled below. Click Sign In to explore the Executive Dashboard.
+                      Demo admin credentials are pre-filled below. Inside Users &amp; Roles you can also create Manager or Cash Collector logins.
                     </p>
                   </div>
                 </div>
@@ -197,10 +197,10 @@ export function LoginPage() {
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
                   <div>
                     <p className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      First-Time Cloud Database Setup
+                      First-Time Admin Activation
                     </p>
                     <p className="text-muted-foreground">
-                      No staff users exist yet. Enter your email and a password (8+ characters) to create your Admin account and sign in.
+                      Enter your Admin email and password (8+ chars). Once created, you can add Manager and Cash Collector accounts under Users &amp; Roles.
                     </p>
                   </div>
                 </div>

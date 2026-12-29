@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Pencil, Search, Shield, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, Pencil, Search, Shield, UserPlus } from 'lucide-react';
 import { adminService, type UserDTO } from '@/services/adminService';
 import { useAuth } from '@/hooks/useAuth';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -34,6 +34,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
+function formatRoleLabel(roleName: string): string {
+  if (roleName === 'Cashier') return 'Cashier (Cash Collector)';
+  return roleName;
+}
+
 const userFormSchema = z.object({
   fullName: z.string().trim().min(2, 'Full name must be at least 2 characters'),
   email: z.string().trim().email('Valid email is required'),
@@ -41,10 +46,8 @@ const userFormSchema = z.object({
   password: z
     .string()
     .refine(
-      (val) =>
-        val === '' ||
-        (val.length >= 8 && /[A-Z]/.test(val) && /[a-z]/.test(val) && /[0-9]/.test(val)),
-      'Password must be >= 8 chars with uppercase, lowercase, and a number'
+      (val) => val === '' || val.length >= 8,
+      'Password must be at least 8 characters'
     ),
   roleId: z.string().min(1, 'Role is required'),
   isActive: z.boolean().default(true),
@@ -68,6 +71,7 @@ export function UsersPage() {
 
   const [userDialogOpen, setUserDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserDTO | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
   const [editedPermsByRole, setEditedPermsByRole] = useState<Record<number, number[]>>({});
 
@@ -113,14 +117,38 @@ export function UsersPage() {
     },
   });
 
+  const selectedFormRoleId = Number(form.watch('roleId'));
+  const selectedFormRole = roles.find((r) => r.id === selectedFormRoleId);
+
+  const openCreateUserDialog = (preferredRoleName?: string) => {
+    const preferredRole =
+      (preferredRoleName ? roles.find((r) => r.name === preferredRoleName) : undefined) ??
+      roles.find((r) => r.name === 'Manager') ??
+      roles[0];
+
+    setEditingUser(null);
+    setShowPassword(false);
+    form.reset({
+      fullName: '',
+      email: '',
+      phone: '',
+      password: '',
+      roleId: preferredRole ? String(preferredRole.id) : '',
+      isActive: true,
+      canOverrideNegativeStock: false,
+    });
+    setUserDialogOpen(true);
+  };
+
   const saveUserMutation = useMutation({
     mutationFn: (v: UserFormValues) => {
       if (!editingUser && !v.password) {
-        throw new Error('Initial password is required when creating a user.');
+        throw new Error('Password is required when creating a user.');
       }
       if (editingUser) {
         return adminService.updateUser(editingUser.id, {
           fullName: v.fullName,
+          email: v.email,
           phone: v.phone || null,
           roleId: Number(v.roleId),
           isActive: v.isActive,
@@ -140,7 +168,9 @@ export function UsersPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
-      toast.success(editingUser ? 'User updated' : 'User created');
+      toast.success(
+        editingUser ? 'Staff account updated' : 'Staff account created — ready for sign in'
+      );
       setUserDialogOpen(false);
       setEditingUser(null);
     },
@@ -192,7 +222,7 @@ export function UsersPage() {
     {
       key: 'role',
       header: 'Role',
-      render: (r) => <Badge variant="outline">{r.roleName}</Badge>,
+      render: (r) => <Badge variant="outline">{formatRoleLabel(r.roleName)}</Badge>,
     },
     {
       key: 'status',
@@ -221,6 +251,7 @@ export function UsersPage() {
             size="icon"
             onClick={() => {
               setEditingUser(r);
+              setShowPassword(false);
               form.reset({
                 fullName: r.fullName,
                 email: r.email,
@@ -243,27 +274,23 @@ export function UsersPage() {
     <div className="space-y-6">
       <PageHeader
         title="Users &amp; Role Permissions"
-        description="Manage staff accounts, roles, negative-stock overrides, and backend RBAC permission policies."
+        description="Manage Administrator, Manager, and Cashier (Cash Collector) login emails, passwords, and permissions."
         actions={
           canManageUsers ? (
-            <Button
-              onClick={() => {
-                setEditingUser(null);
-                form.reset({
-                  fullName: '',
-                  email: '',
-                  phone: '',
-                  password: '',
-                  roleId: roles[0] ? String(roles[0].id) : '',
-                  isActive: true,
-                  canOverrideNegativeStock: false,
-                });
-                setUserDialogOpen(true);
-              }}
-            >
-              <UserPlus className="h-4 w-4" />
-              New User
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={() => openCreateUserDialog('Manager')}>
+                <UserPlus className="h-4 w-4" />
+                Add Manager
+              </Button>
+              <Button variant="outline" onClick={() => openCreateUserDialog('Cashier')}>
+                <UserPlus className="h-4 w-4" />
+                Add Cash Collector
+              </Button>
+              <Button onClick={() => openCreateUserDialog()}>
+                <UserPlus className="h-4 w-4" />
+                New User
+              </Button>
+            </div>
           ) : null
         }
       />
@@ -296,14 +323,14 @@ export function UsersPage() {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="w-[170px]">
+              <SelectTrigger className="w-[210px]">
                 <SelectValue placeholder="All Roles" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Roles</SelectItem>
                 {roles.map((r) => (
                   <SelectItem key={r.id} value={String(r.id)}>
-                    {r.name}
+                    {formatRoleLabel(r.name)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -355,13 +382,13 @@ export function UsersPage() {
                     value={activeRoleId ? String(activeRoleId) : ''}
                     onValueChange={(v) => setSelectedRoleId(Number(v))}
                   >
-                    <SelectTrigger className="w-[180px]">
+                    <SelectTrigger className="w-[210px]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {roles.map((r) => (
                         <SelectItem key={r.id} value={String(r.id)}>
-                          {r.name}
+                          {formatRoleLabel(r.name)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -407,20 +434,26 @@ export function UsersPage() {
       <Dialog open={userDialogOpen} onOpenChange={setUserDialogOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{editingUser ? 'Edit User' : 'Create User'}</DialogTitle>
-            <DialogDescription>Assign staff role and account status.</DialogDescription>
+            <DialogTitle>{editingUser ? 'Edit Staff Account' : 'Create Staff Account'}</DialogTitle>
+            <DialogDescription>
+              Set the staff member&apos;s sign-in email, password, and role (Manager, Cash Collector, or Admin).
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={form.handleSubmit((v) => saveUserMutation.mutate(v))} className="space-y-4">
             <div className="space-y-1.5">
               <Label>Full Name</Label>
-              <Input {...form.register('fullName')} />
+              <Input placeholder="e.g. Sara Collector" {...form.register('fullName')} />
               {form.formState.errors.fullName ? (
                 <p className="text-xs text-destructive">{form.formState.errors.fullName.message}</p>
               ) : null}
             </div>
             <div className="space-y-1.5">
-              <Label>Email</Label>
-              <Input type="email" disabled={Boolean(editingUser)} {...form.register('email')} />
+              <Label>Login Email</Label>
+              <Input
+                type="email"
+                placeholder="staff@muradshop.com"
+                {...form.register('email')}
+              />
               {form.formState.errors.email ? (
                 <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
               ) : null}
@@ -430,32 +463,51 @@ export function UsersPage() {
                 <Label>Role</Label>
                 <Select
                   value={form.watch('roleId')}
-                  onValueChange={(v) => form.setValue('roleId', v)}
+                  onValueChange={(v) => form.setValue('roleId', v, { shouldValidate: true })}
                 >
                   <SelectTrigger>
-                    <SelectValue />
+                    <SelectValue placeholder="Select role" />
                   </SelectTrigger>
                   <SelectContent>
                     {roles.map((r) => (
                       <SelectItem key={r.id} value={String(r.id)}>
-                        {r.name}
+                        {formatRoleLabel(r.name)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {form.formState.errors.roleId ? (
+                  <p className="text-xs text-destructive">{form.formState.errors.roleId.message}</p>
+                ) : null}
               </div>
               <div className="space-y-1.5">
                 <Label>Phone</Label>
-                <Input {...form.register('phone')} />
+                <Input placeholder="+251..." {...form.register('phone')} />
               </div>
             </div>
+            {selectedFormRole?.description ? (
+              <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                {selectedFormRole.description}
+              </p>
+            ) : null}
             <div className="space-y-1.5">
-              <Label>{editingUser ? 'Reset Password (optional)' : 'Initial Password'}</Label>
-              <Input
-                type="password"
-                placeholder="Min 8 chars, upper, lower, digit"
-                {...form.register('password')}
-              />
+              <Label>{editingUser ? 'New Password (optional)' : 'Sign-In Password'}</Label>
+              <div className="relative">
+                <Input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder={editingUser ? 'Leave blank to keep existing' : 'Minimum 8 characters'}
+                  className="pr-10"
+                  {...form.register('password')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {form.formState.errors.password ? (
                 <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
               ) : null}
@@ -479,7 +531,7 @@ export function UsersPage() {
                 Cancel
               </Button>
               <Button type="submit" disabled={saveUserMutation.isPending}>
-                {saveUserMutation.isPending ? 'Saving...' : 'Save User'}
+                {saveUserMutation.isPending ? 'Saving...' : 'Save Staff Account'}
               </Button>
             </DialogFooter>
           </form>
