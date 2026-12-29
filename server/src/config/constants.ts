@@ -1,0 +1,52 @@
+export const AUTH_COOKIE_NAME = 'amano_suq_token';
+
+export const SYSTEM_ROLES = {
+  ADMINISTRATOR: 'Administrator',
+  MANAGER: 'Manager',
+  CASHIER: 'Cashier',
+  STOREKEEPER: 'Storekeeper',
+} as const;
+
+export const PERMISSIONS = {
+  DASHBOARD_VIEW: 'dashboard:view',
+  PRODUCTS_VIEW: 'products:view',
+  PRODUCTS_MANAGE: 'products:manage',
+  PRODUCTS_IMPORT_EXPORT: 'products:import_export',
+  CATEGORIES_VIEW: 'categories:view',
+  CATEGORIES_MANAGE: 'categories:manage',
+  INVENTORY_VIEW: 'inventory:view',
+  INVENTORY_ADJUST: 'inventory:adjust',
+  INVENTORY_OVERRIDE_NEGATIVE: 'inventory:override_negative',
+  BATCHES_VIEW: 'batches:view',
+  BATCHES_MANAGE: 'batches:manage',
+  SUPPLIERS_VIEW: 'suppliers:view',
+  SUPPLIERS_MANAGE: 'suppliers:manage',
+  PURCHASES_VIEW: 'purchases:view',
+  PURCHASES_MANAGE: 'purchases:manage',
+  PURCHASES_RECEIVE: 'purchases:receive',
+  PURCHASES_RETURN: 'purchases:return',
+  PURCHASES_PAY: 'purchases:pay',
+  SALES_VIEW: 'sales:view',
+  SALES_CREATE: 'sales:create',
+  SALES_DISCOUNT: 'sales:discount',
+  SALES_REFUND: 'sales:refund',
+  SALES_CANCEL: 'sales:cancel',
+  CUSTOMERS_VIEW: 'customers:view',
+  CUSTOMERS_MANAGE: 'customers:manage',
+  CUSTOMERS_PAYMENTS: 'customers:payments',
+  EXPENSES_VIEW: 'expenses:view',
+  EXPENSES_MANAGE: 'expenses:manage',
+  REPORTS_VIEW: 'reports:view',
+  REPORTS_FINANCIAL: 'reports:financial',
+  REPORTS_EXPORT: 'reports:export',
+  NOTIFICATIONS_VIEW: 'notifications:view',
+  NOTIFICATIONS_MANAGE: 'notifications:manage',
+  USERS_VIEW: 'users:view',
+  USERS_MANAGE: 'users:manage',
+  ROLES_MANAGE: 'roles:manage',
+  ACTIVITY_LOGS_VIEW: 'activity_logs:view',
+  SETTINGS_VIEW: 'settings:view',
+  SETTINGS_MANAGE: 'settings:manage',
+} as const;
+
+export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

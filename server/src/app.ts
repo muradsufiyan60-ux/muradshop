@@ -1,0 +1,83 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import { env } from './config/env';
+import { apiRateLimiter } from './middleware/rateLimiter';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { checkDatabaseConnection } from './db/index';
+import { authRoutes } from './modules/auth/auth.routes';
+import { categoriesRoutes } from './modules/categories/categories.routes';
+import { unitsRoutes } from './modules/units/units.routes';
+import { productsRoutes } from './modules/products/products.routes';
+import { inventoryRoutes } from './modules/inventory/inventory.routes';
+import { batchesRoutes } from './modules/batches/batches.routes';
+import { dashboardRoutes } from './modules/dashboard/dashboard.routes';
+import { suppliersRoutes } from './modules/suppliers/suppliers.routes';
+import { customersRoutes } from './modules/customers/customers.routes';
+import { purchasesRoutes } from './modules/purchases/purchases.routes';
+import { salesRoutes } from './modules/sales/sales.routes';
+import { expensesRoutes } from './modules/expenses/expenses.routes';
+import { reportsRoutes } from './modules/reports/reports.routes';
+import { usersRoutes } from './modules/users/users.routes';
+import { notificationsRoutes } from './modules/notifications/notifications.routes';
+import { activityLogsRoutes } from './modules/activity-logs/activityLogs.routes';
+import { settingsRoutes } from './modules/settings/settings.routes';
+
+export function createApp() {
+  const app = express();
+
+  app.set('trust proxy', 1);
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: env.FRONTEND_URL.split(',').map((o) => o.trim()),
+      credentials: true,
+    })
+  );
+  app.use(express.json({ limit: '5mb' }));
+  app.use(express.urlencoded({ extended: true }));
+  app.use(cookieParser());
+
+  app.use('/api', apiRateLimiter);
+
+  app.get('/api/health', async (_req, res, next) => {
+    try {
+      await checkDatabaseConnection();
+      res.json({
+        success: true,
+        data: {
+          status: 'ok',
+          service: 'amano-suq-api',
+          database: 'connected',
+          timestamp: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.use('/api/auth', authRoutes);
+  app.use('/api/categories', categoriesRoutes);
+  app.use('/api/units', unitsRoutes);
+  app.use('/api/products', productsRoutes);
+  app.use('/api/inventory', inventoryRoutes);
+  app.use('/api/batches', batchesRoutes);
+  app.use('/api/dashboard', dashboardRoutes);
+  app.use('/api/suppliers', suppliersRoutes);
+  app.use('/api/customers', customersRoutes);
+  app.use('/api/purchases', purchasesRoutes);
+  app.use('/api/sales', salesRoutes);
+  app.use('/api/expenses', expensesRoutes);
+  app.use('/api/reports', reportsRoutes);
+  app.use('/api/users', usersRoutes);
+  app.use('/api/notifications', notificationsRoutes);
+  app.use('/api/activity-logs', activityLogsRoutes);
+  app.use('/api/settings', settingsRoutes);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}

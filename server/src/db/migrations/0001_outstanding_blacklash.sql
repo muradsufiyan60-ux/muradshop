@@ -1,0 +1,2 @@
+ALTER TABLE "business_settings" ALTER COLUMN "business_name" SET DEFAULT 'Murad Shop';--> statement-breakpoint
+ALTER TABLE "business_settings" ALTER COLUMN "receipt_footer" SET DEFAULT 'Thank you for shopping at Murad Shop!';
