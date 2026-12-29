@@ -38,13 +38,13 @@ jobs:
 
       - name: Prepare SPA fallback and nojekyll
         run: |
-          cp client/dist/index.html client/dist/404.html
-          touch client/dist/.nojekyll
+          cp dist/index.html dist/404.html
+          touch dist/.nojekyll
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: client/dist
+          path: dist
 
   deploy:
     environment:
