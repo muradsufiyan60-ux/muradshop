@@ -34,6 +34,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/hooks/useTheme';
 import { useSettings } from '@/hooks/useSettings';
 import { adminService } from '@/services/adminService';
+import { isDemoModeActive } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -285,6 +286,11 @@ export function AppLayout() {
               <Badge variant="outline" className="font-normal text-xs">
                 {user?.roleName}
               </Badge>
+              {isDemoModeActive() ? (
+                <Badge variant="secondary" className="font-normal text-xs">
+                  Demo Preview
+                </Badge>
+              ) : null}
             </div>
           </div>
 

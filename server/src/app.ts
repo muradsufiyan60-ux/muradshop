@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import { env } from './config/env';
+import { configStatus, env } from './config/env';
 import { apiRateLimiter } from './middleware/rateLimiter';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { checkDatabaseConnection } from './db/index';
@@ -24,14 +24,40 @@ import { notificationsRoutes } from './modules/notifications/notifications.route
 import { activityLogsRoutes } from './modules/activity-logs/activityLogs.routes';
 import { settingsRoutes } from './modules/settings/settings.routes';
 
+function buildAllowedOrigins(): Set<string> {
+  const origins = new Set(
+    env.FRONTEND_URL.split(',')
+      .map((o) => o.trim())
+      .filter(Boolean)
+  );
+  for (const host of [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]) {
+    if (host?.trim()) {
+      const normalized = host.trim();
+      origins.add(normalized.startsWith('http') ? normalized : `https://${normalized}`);
+    }
+  }
+  return origins;
+}
+
 export function createApp() {
   const app = express();
+  const allowedOrigins = buildAllowedOrigins();
 
   app.set('trust proxy', 1);
   app.use(helmet());
   app.use(
     cors({
-      origin: env.FRONTEND_URL.split(',').map((o) => o.trim()),
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.has(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(null, false);
+      },
       credentials: true,
     })
   );
@@ -40,6 +66,30 @@ export function createApp() {
   app.use(cookieParser());
 
   app.use('/api', apiRateLimiter);
+
+  app.use('/api', (_req, res, next) => {
+    if (!configStatus.isReady) {
+      res.status(503).json({
+        success: false,
+        error: {
+          code: configStatus.code,
+          message: configStatus.reason,
+        },
+      });
+      return;
+    }
+    next();
+  });
+
+  app.get('/api', (_req, res) => {
+    res.json({
+      success: true,
+      data: {
+        service: 'amano-suq-api',
+        health: '/api/health',
+      },
+    });
+  });
 
   app.get('/api/health', async (_req, res, next) => {
     try {

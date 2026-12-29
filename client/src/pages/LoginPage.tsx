@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useQuery } from '@tanstack/react-query';
 import { Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mail, Sparkles, Store } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, Lock, Mail, Sparkles, Store } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ApiError, IS_DEMO_MODE } from '@/lib/api';
+import { ApiError, IS_DEMO_MODE, api, isDemoModeActive, setRuntimeDemoMode } from '@/lib/api';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Please enter a valid email address'),
@@ -18,14 +19,37 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
+const SETUP_ERROR_CODES = new Set([
+  'DATABASE_NOT_CONFIGURED',
+  'DATABASE_NOT_INITIALIZED',
+  'DATABASE_UNAVAILABLE',
+]);
+
 export function LoginPage() {
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [showDemoFallback, setShowDemoFallback] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
 
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/';
+  const demoActive = isDemoModeActive();
+
+  const { error: healthError } = useQuery({
+    queryKey: ['api', 'health'],
+    queryFn: () => api.get<{ status: string; database: string }>('/health'),
+    enabled: !demoActive,
+    retry: false,
+    staleTime: 30 * 1000,
+  });
+
+  const healthApiError = healthError instanceof ApiError ? healthError : null;
+  const isBackendSetupPending = Boolean(
+    healthApiError &&
+      (SETUP_ERROR_CODES.has(healthApiError.code) || healthApiError.status === 404)
+  );
 
   const {
     register,
@@ -43,6 +67,24 @@ export function LoginPage() {
     return <Navigate to={from} replace />;
   }
 
+  const handleLaunchDemo = async () => {
+    setServerError(null);
+    setDemoLoading(true);
+    try {
+      setRuntimeDemoMode(true);
+      await login({
+        email: 'admin@muradshop.demo',
+        password: 'demo-preview-session',
+      });
+      navigate(from, { replace: true });
+    } catch {
+      setRuntimeDemoMode(false);
+      setServerError('Unable to launch Interactive Demo Mode right now.');
+    } finally {
+      setDemoLoading(false);
+    }
+  };
+
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
     try {
@@ -50,6 +92,9 @@ export function LoginPage() {
       navigate(from, { replace: true });
     } catch (error) {
       if (error instanceof ApiError) {
+        if (SETUP_ERROR_CODES.has(error.code) || error.status === 404) {
+          setShowDemoFallback(true);
+        }
         setServerError(error.message);
       } else {
         setServerError('Unable to sign in. Please check your connection and try again.');
@@ -75,7 +120,7 @@ export function LoginPage() {
             <CardTitle className="text-xl">Sign in to your account</CardTitle>
             <CardDescription>
               {IS_DEMO_MODE
-                ? 'Interactive GitHub Pages preview with pre-loaded grocery analytics and POS data.'
+                ? 'Interactive preview with pre-loaded grocery analytics and POS data.'
                 : 'Enter your staff credentials to access inventory, sales, and operations.'}
             </CardDescription>
           </CardHeader>
@@ -93,9 +138,49 @@ export function LoginPage() {
                 </div>
               ) : null}
 
+              {!IS_DEMO_MODE && isBackendSetupPending && healthApiError ? (
+                <div className="space-y-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-foreground">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                    <div className="space-y-1">
+                      <p className="font-semibold text-amber-600 dark:text-amber-400">
+                        Cloud Database Not Connected
+                      </p>
+                      <p className="text-muted-foreground leading-relaxed">
+                        {healthApiError.message}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="w-full"
+                    disabled={demoLoading || isSubmitting}
+                    onClick={handleLaunchDemo}
+                  >
+                    <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                    {demoLoading ? 'Starting Demo...' : 'Launch Interactive Demo Mode'}
+                  </Button>
+                </div>
+              ) : null}
+
               {serverError ? (
-                <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
-                  {serverError}
+                <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+                  <p>{serverError}</p>
+                  {showDemoFallback && !isBackendSetupPending ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="w-full"
+                      disabled={demoLoading || isSubmitting}
+                      onClick={handleLaunchDemo}
+                    >
+                      <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                      {demoLoading ? 'Starting Demo...' : 'Launch Interactive Demo Mode'}
+                    </Button>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -143,7 +228,7 @@ export function LoginPage() {
                 ) : null}
               </div>
 
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
+              <Button type="submit" className="w-full" disabled={isSubmitting || demoLoading}>
                 {isSubmitting ? 'Signing in...' : IS_DEMO_MODE ? 'Enter Live Demo' : 'Sign In'}
               </Button>
             </form>

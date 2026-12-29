@@ -4,6 +4,16 @@ import { z } from 'zod';
 
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
+if (!process.env.DATABASE_URL?.trim()) {
+  const fallbackDbUrl =
+    process.env.DATABASE_URL_POOLED?.trim() ||
+    process.env.POSTGRES_URL?.trim() ||
+    process.env.POSTGRES_PRISMA_URL?.trim();
+  if (fallbackDbUrl) {
+    process.env.DATABASE_URL = fallbackDbUrl;
+  }
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
@@ -20,10 +30,54 @@ const envSchema = z.object({
 });
 
 const parsed = envSchema.safeParse(process.env);
+const isVercelRuntime = Boolean(process.env.VERCEL);
 
-if (!parsed.success) {
+export interface EnvConfigStatus {
+  isReady: boolean;
+  code: 'OK' | 'DATABASE_NOT_CONFIGURED';
+  reason: string;
+}
+
+function buildConfigStatus(): EnvConfigStatus {
+  if (parsed.success) {
+    return { isReady: true, code: 'OK', reason: '' };
+  }
+
+  const fieldErrors = parsed.error.flatten().fieldErrors;
+  if (fieldErrors.DATABASE_URL) {
+    return {
+      isReady: false,
+      code: 'DATABASE_NOT_CONFIGURED',
+      reason:
+        'PostgreSQL is not configured for this deployment. Add DATABASE_URL and JWT_SECRET in Vercel Project Settings -> Environment Variables, or launch Interactive Demo Mode.',
+    };
+  }
+
+  return {
+    isReady: false,
+    code: 'DATABASE_NOT_CONFIGURED',
+    reason:
+      'Server authentication secret (JWT_SECRET, minimum 16 characters) is not configured in Vercel Project Settings -> Environment Variables, or launch Interactive Demo Mode.',
+  };
+}
+
+export const configStatus: EnvConfigStatus = buildConfigStatus();
+
+if (!parsed.success && !isVercelRuntime) {
   console.error('Invalid environment configuration:', parsed.error.flatten().fieldErrors);
   throw new Error('Environment validation failed. Check your .env file.');
 }
 
-export const env = parsed.data;
+export const env = parsed.success
+  ? parsed.data
+  : {
+      NODE_ENV: (process.env.NODE_ENV === 'test' ? 'test' : 'production') as
+        | 'development'
+        | 'test'
+        | 'production',
+      PORT: Number(process.env.PORT) || 5000,
+      DATABASE_URL: process.env.DATABASE_URL || '',
+      JWT_SECRET: process.env.JWT_SECRET || '',
+      JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
+      FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:5173',
+    };

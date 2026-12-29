@@ -1,11 +1,13 @@
-import { env } from './config/env';
+import { configStatus, env } from './config/env';
 import { createApp } from './app';
 import { checkDatabaseConnection, closeDatabase } from './db/index';
 
-const app = createApp();
-
 async function startServer() {
   try {
+    if (!configStatus.isReady) {
+      throw new Error(configStatus.reason);
+    }
+    const app = createApp();
     await checkDatabaseConnection();
     const server = app.listen(env.PORT, () => {
       console.log(`Murad Shop API server running on http://localhost:${env.PORT} (${env.NODE_ENV})`);

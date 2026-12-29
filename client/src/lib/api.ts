@@ -1,5 +1,31 @@
 const API_BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) || '/api';
+const RUNTIME_DEMO_STORAGE_KEY = 'muradshop-runtime-demo';
 export const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
+
+export function isDemoModeActive(): boolean {
+  if (IS_DEMO_MODE) return true;
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      window.sessionStorage.getItem(RUNTIME_DEMO_STORAGE_KEY) === 'true'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function setRuntimeDemoMode(enabled: boolean): void {
+  try {
+    if (typeof window === 'undefined') return;
+    if (enabled) {
+      window.sessionStorage.setItem(RUNTIME_DEMO_STORAGE_KEY, 'true');
+    } else {
+      window.sessionStorage.removeItem(RUNTIME_DEMO_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage access restrictions
+  }
+}
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -52,7 +78,7 @@ function buildUrl(path: string, params?: RequestOptions['params']): string {
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
   const { body, params, headers, ...init } = options;
 
-  if (IS_DEMO_MODE) {
+  if (isDemoModeActive()) {
     const { handleDemoRequest } = await import('./demoApi');
     return handleDemoRequest<T>(path, init.method || 'GET', body, params);
   }
@@ -73,8 +99,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   if (!response.ok || (payload && payload.success === false)) {
     const errObj = payload?.error;
+    const fallbackMessage =
+      response.status === 404
+        ? 'API endpoint not found (404). Make sure the backend server or /api deployment is running.'
+        : `Request failed with status ${response.status}`;
     throw new ApiError(
-      errObj?.message || payload?.message || `Request failed with status ${response.status}`,
+      errObj?.message || payload?.message || fallbackMessage,
       response.status,
       errObj?.code || 'REQUEST_FAILED',
       errObj?.details

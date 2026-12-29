@@ -50,7 +50,42 @@ export function errorHandler(
   }
 
   const pgErr = err as PgLikeError | undefined;
-  if (pgErr?.code === '23505') {
+  const nestedErr = (err as { errors?: PgLikeError[]; cause?: PgLikeError } | undefined);
+  const errorCode = pgErr?.code || nestedErr?.cause?.code || nestedErr?.errors?.[0]?.code;
+
+  if (errorCode === '42P01') {
+    res.status(503).json({
+      success: false,
+      error: {
+        code: 'DATABASE_NOT_INITIALIZED',
+        message:
+          'Database tables have not been created yet. Run database migrations and seed data against your deployment database first.',
+      },
+    });
+    return;
+  }
+
+  if (
+    errorCode === 'ECONNREFUSED' ||
+    errorCode === 'ENOTFOUND' ||
+    errorCode === 'ETIMEDOUT' ||
+    errorCode === 'EHOSTUNREACH' ||
+    errorCode === '28P01' ||
+    errorCode === '28000' ||
+    errorCode === '57P01'
+  ) {
+    res.status(503).json({
+      success: false,
+      error: {
+        code: 'DATABASE_UNAVAILABLE',
+        message:
+          'Unable to connect to the PostgreSQL database. Verify DATABASE_URL and ensure the database server is reachable.',
+      },
+    });
+    return;
+  }
+
+  if (errorCode === '23505') {
     res.status(409).json({
       success: false,
       error: {
@@ -61,7 +96,7 @@ export function errorHandler(
     return;
   }
 
-  if (pgErr?.code === '23503') {
+  if (errorCode === '23503') {
     res.status(409).json({
       success: false,
       error: {
@@ -72,7 +107,7 @@ export function errorHandler(
     return;
   }
 
-  if (pgErr?.code === '23514') {
+  if (errorCode === '23514') {
     res.status(400).json({
       success: false,
       error: {

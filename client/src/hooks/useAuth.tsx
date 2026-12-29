@@ -1,6 +1,7 @@
 import { createContext, useContext, useCallback, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { authService, type LoginPayload } from '@/services/authService';
+import { setRuntimeDemoMode } from '@/lib/api';
 import type { AuthUser } from '@/types/auth';
 
 interface AuthContextValue {
@@ -45,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authService.logout();
     } finally {
+      setRuntimeDemoMode(false);
       queryClient.setQueryData(['auth', 'me'], null);
       queryClient.clear();
     }
