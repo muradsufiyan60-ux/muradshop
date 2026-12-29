@@ -29,6 +29,21 @@ export async function login(req: Request, res: Response, next: NextFunction): Pr
   }
 }
 
+export async function setupAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const result = await authService.setupInitialAdmin(req.body, req.ip);
+    res.cookie(AUTH_COOKIE_NAME, result.token, getCookieOptions());
+    res.status(201).json({
+      success: true,
+      data: {
+        user: result.user,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function logout(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     if (req.user) {

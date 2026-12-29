@@ -6,6 +6,12 @@ export interface LoginPayload {
   password: string;
 }
 
+export interface SetupAdminPayload {
+  fullName: string;
+  email: string;
+  password: string;
+}
+
 export interface UpdateProfilePayload {
   fullName: string;
   phone?: string | null;
@@ -24,6 +30,10 @@ export const authService = {
   },
   login: async (payload: LoginPayload): Promise<AuthUser> => {
     const res = await api.post<{ user: AuthUser }>('/auth/login', payload);
+    return res.data.user;
+  },
+  setupAdmin: async (payload: SetupAdminPayload): Promise<AuthUser> => {
+    const res = await api.post<{ user: AuthUser }>('/auth/setup-admin', payload);
     return res.data.user;
   },
   logout: async (): Promise<void> => {

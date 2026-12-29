@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { AlertTriangle, Eye, EyeOff, Lock, Mail, Sparkles, Store } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Eye, EyeOff, Lock, Mail, Sparkles, Store, User } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,12 +12,13 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ApiError, IS_DEMO_MODE, api, isDemoModeActive, setRuntimeDemoMode } from '@/lib/api';
 
-const loginSchema = z.object({
+const authFormSchema = z.object({
+  fullName: z.string().trim().optional(),
   email: z.string().trim().email('Please enter a valid email address'),
   password: z.string().min(1, 'Password is required'),
 });
 
-type LoginFormValues = z.infer<typeof loginSchema>;
+type AuthFormValues = z.infer<typeof authFormSchema>;
 
 const SETUP_ERROR_CODES = new Set([
   'DATABASE_NOT_CONFIGURED',
@@ -26,20 +27,24 @@ const SETUP_ERROR_CODES = new Set([
 ]);
 
 export function LoginPage() {
-  const { login, isAuthenticated } = useAuth();
+  const { login, setupAdmin, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showDemoFallback, setShowDemoFallback] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [setupModeOverride, setSetupModeOverride] = useState<boolean | null>(null);
 
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/';
   const demoActive = isDemoModeActive();
 
-  const { error: healthError } = useQuery({
+  const { data: healthData, error: healthError } = useQuery({
     queryKey: ['api', 'health'],
-    queryFn: () => api.get<{ status: string; database: string }>('/health'),
+    queryFn: async () => {
+      const res = await api.get<{ status: string; database: string; needsSetup?: boolean }>('/health');
+      return res.data;
+    },
     enabled: !demoActive,
     retry: false,
     staleTime: 30 * 1000,
@@ -50,14 +55,20 @@ export function LoginPage() {
     healthApiError &&
       (SETUP_ERROR_CODES.has(healthApiError.code) || healthApiError.status === 404)
   );
+  const isInitialSetupMode =
+    !IS_DEMO_MODE &&
+    !isBackendSetupPending &&
+    (setupModeOverride !== null ? setupModeOverride : Boolean(healthData?.needsSetup));
 
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
-  } = useForm<LoginFormValues>({
-    resolver: zodResolver(loginSchema),
+  } = useForm<AuthFormValues>({
+    resolver: zodResolver(authFormSchema),
     defaultValues: {
+      fullName: 'Murad Sufiyan',
       email: IS_DEMO_MODE ? 'admin@muradshop.demo' : '',
       password: IS_DEMO_MODE ? 'DemoAdmin123!' : '',
     },
@@ -85,13 +96,52 @@ export function LoginPage() {
     }
   };
 
-  const onSubmit = async (values: LoginFormValues) => {
+  const onSubmit = async (values: AuthFormValues) => {
     setServerError(null);
+
+    if (isInitialSetupMode) {
+      const fullName = values.fullName?.trim() || 'Murad Sufiyan';
+      if (fullName.length < 2) {
+        setError('fullName', { message: 'Full name must be at least 2 characters' });
+        return;
+      }
+      if (values.password.length < 8) {
+        setError('password', { message: 'Password must be at least 8 characters' });
+        return;
+      }
+      try {
+        await setupAdmin({
+          fullName,
+          email: values.email,
+          password: values.password,
+        });
+        navigate(from, { replace: true });
+      } catch (error) {
+        if (error instanceof ApiError) {
+          if (error.status === 403) {
+            setSetupModeOverride(false);
+          }
+          setServerError(error.message);
+        } else {
+          setServerError('Unable to create administrator account. Please try again.');
+        }
+      }
+      return;
+    }
+
     try {
-      await login(values);
+      await login({
+        email: values.email,
+        password: values.password,
+      });
       navigate(from, { replace: true });
     } catch (error) {
       if (error instanceof ApiError) {
+        if (error.code === 'SETUP_REQUIRED') {
+          setSetupModeOverride(true);
+          setServerError(null);
+          return;
+        }
         if (SETUP_ERROR_CODES.has(error.code) || error.status === 404) {
           setShowDemoFallback(true);
         }
@@ -117,11 +167,15 @@ export function LoginPage() {
 
         <Card className="shadow-md">
           <CardHeader className="space-y-1">
-            <CardTitle className="text-xl">Sign in to your account</CardTitle>
+            <CardTitle className="text-xl">
+              {isInitialSetupMode ? 'Create Administrator Account' : 'Sign in to your account'}
+            </CardTitle>
             <CardDescription>
               {IS_DEMO_MODE
                 ? 'Interactive preview with pre-loaded grocery analytics and POS data.'
-                : 'Enter your staff credentials to access inventory, sales, and operations.'}
+                : isInitialSetupMode
+                  ? 'Your cloud database is connected. Set up your primary administrator login to begin.'
+                  : 'Enter your staff credentials to access inventory, sales, and operations.'}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -133,6 +187,20 @@ export function LoginPage() {
                     <p className="font-semibold">Live Demo Preview Mode</p>
                     <p className="text-muted-foreground">
                       Demo credentials are pre-filled below. Click Sign In to explore the Executive Dashboard.
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+
+              {isInitialSetupMode ? (
+                <div className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-foreground">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                  <div>
+                    <p className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      First-Time Cloud Database Setup
+                    </p>
+                    <p className="text-muted-foreground">
+                      No staff users exist yet. Enter your email and a password (8+ characters) to create your Admin account and sign in.
                     </p>
                   </div>
                 </div>
@@ -184,6 +252,26 @@ export function LoginPage() {
                 </div>
               ) : null}
 
+              {isInitialSetupMode ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="fullName">Full Name</Label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="fullName"
+                      type="text"
+                      autoComplete="name"
+                      placeholder="Murad Sufiyan"
+                      className="pl-9"
+                      {...register('fullName')}
+                    />
+                  </div>
+                  {errors.fullName ? (
+                    <p className="text-xs text-destructive">{errors.fullName.message}</p>
+                  ) : null}
+                </div>
+              ) : null}
+
               <div className="space-y-1.5">
                 <Label htmlFor="email">Email Address</Label>
                 <div className="relative">
@@ -192,7 +280,7 @@ export function LoginPage() {
                     id="email"
                     type="email"
                     autoComplete="email"
-                    placeholder="name@muradshop.com"
+                    placeholder="muradshop@gmail.com"
                     className="pl-9"
                     {...register('email')}
                   />
@@ -209,8 +297,10 @@ export function LoginPage() {
                   <Input
                     id="password"
                     type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    placeholder="Enter your password"
+                    autoComplete={isInitialSetupMode ? 'new-password' : 'current-password'}
+                    placeholder={
+                      isInitialSetupMode ? 'Choose a password (8+ characters)' : 'Enter your password'
+                    }
                     className="pl-9 pr-10"
                     {...register('password')}
                   />
@@ -229,7 +319,15 @@ export function LoginPage() {
               </div>
 
               <Button type="submit" className="w-full" disabled={isSubmitting || demoLoading}>
-                {isSubmitting ? 'Signing in...' : IS_DEMO_MODE ? 'Enter Live Demo' : 'Sign In'}
+                {isSubmitting
+                  ? isInitialSetupMode
+                    ? 'Creating account...'
+                    : 'Signing in...'
+                  : IS_DEMO_MODE
+                    ? 'Enter Live Demo'
+                    : isInitialSetupMode
+                      ? 'Create Admin & Sign In'
+                      : 'Sign In'}
               </Button>
             </form>
           </CardContent>

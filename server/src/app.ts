@@ -6,6 +6,7 @@ import { configStatus, env } from './config/env';
 import { apiRateLimiter } from './middleware/rateLimiter';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { checkDatabaseConnection } from './db/index';
+import { ensureDatabaseReady, hasAnyUsers } from './db/bootstrap';
 import { authRoutes } from './modules/auth/auth.routes';
 import { categoriesRoutes } from './modules/categories/categories.routes';
 import { unitsRoutes } from './modules/units/units.routes';
@@ -67,7 +68,7 @@ export function createApp() {
 
   app.use('/api', apiRateLimiter);
 
-  app.use('/api', (_req, res, next) => {
+  app.use('/api', async (_req, res, next) => {
     if (!configStatus.isReady) {
       res.status(503).json({
         success: false,
@@ -78,7 +79,12 @@ export function createApp() {
       });
       return;
     }
-    next();
+    try {
+      await ensureDatabaseReady();
+      next();
+    } catch (error) {
+      next(error);
+    }
   });
 
   app.get('/api', (_req, res) => {
@@ -94,12 +100,14 @@ export function createApp() {
   app.get('/api/health', async (_req, res, next) => {
     try {
       await checkDatabaseConnection();
+      const anyUsers = await hasAnyUsers();
       res.json({
         success: true,
         data: {
           status: 'ok',
           service: 'amano-suq-api',
           database: 'connected',
+          needsSetup: !anyUsers,
           timestamp: new Date().toISOString(),
         },
       });

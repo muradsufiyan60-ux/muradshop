@@ -49,6 +49,18 @@ export function errorHandler(
     return;
   }
 
+  const bodyParseErr = err as { type?: string; status?: number } | undefined;
+  if (bodyParseErr?.type === 'entity.parse.failed') {
+    res.status(400).json({
+      success: false,
+      error: {
+        code: 'INVALID_JSON',
+        message: 'Invalid JSON request body',
+      },
+    });
+    return;
+  }
+
   const pgErr = err as PgLikeError | undefined;
   const nestedErr = (err as { errors?: PgLikeError[]; cause?: PgLikeError } | undefined);
   const errorCode = pgErr?.code || nestedErr?.cause?.code || nestedErr?.errors?.[0]?.code;

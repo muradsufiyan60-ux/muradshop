@@ -63,6 +63,23 @@ describe('Phase 1 — Auth, RBAC, and Database Foundation', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.database).toBe('connected');
+    expect(res.body.data.needsSetup).toBe(false);
+  });
+
+  it('rejects initial setup once users already exist and rejects invalid JSON cleanly', async () => {
+    const setupRes = await request(app).post('/api/auth/setup-admin').send({
+      fullName: 'Duplicate Admin',
+      email: 'dup@test.local',
+      password: 'Password123!',
+    });
+    expect(setupRes.status).toBe(403);
+
+    const badJsonRes = await request(app)
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{bad json');
+    expect(badJsonRes.status).toBe(400);
+    expect(badJsonRes.body.error.code).toBe('INVALID_JSON');
   });
 
   it('rejects unauthenticated requests to /api/auth/me', async () => {

@@ -3,9 +3,16 @@ import { db } from '../../db/index';
 import { users, roles, rolePermissions, permissions } from '../../db/schema/index';
 import { hashPassword, verifyPassword } from '../../utils/password';
 import { signAccessToken } from '../../utils/jwt';
-import { BadRequestError, UnauthorizedError } from '../../utils/errors';
+import { AppError, BadRequestError, ForbiddenError, UnauthorizedError } from '../../utils/errors';
 import { logActivity } from '../../utils/activityLogger';
-import type { ChangePasswordInput, LoginInput, UpdateProfileInput } from './auth.schema';
+import { SYSTEM_ROLES } from '../../config/constants';
+import { seedReferenceData } from '../../db/seed/index';
+import type {
+  ChangePasswordInput,
+  LoginInput,
+  SetupAdminInput,
+  UpdateProfileInput,
+} from './auth.schema';
 
 export interface AuthUserDTO {
   id: number;
@@ -81,6 +88,16 @@ export async function loginUser(
     .limit(1);
 
   if (!userRow) {
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(users);
+    if (count === 0) {
+      throw new AppError(
+        'No administrator account has been created yet on this database. Complete initial Administrator setup below.',
+        409,
+        'SETUP_REQUIRED'
+      );
+    }
     throw new UnauthorizedError('Invalid email or password');
   }
 
@@ -113,6 +130,89 @@ export async function loginUser(
   });
 
   const user = await getUserProfileWithPermissions(userRow.id);
+  return { token, user };
+}
+
+export async function setupInitialAdmin(
+  input: SetupAdminInput,
+  ipAddress?: string
+): Promise<{ token: string; user: AuthUserDTO }> {
+  const emailNormalized = input.email.trim().toLowerCase();
+  const fullName = input.fullName.trim() || 'Store Administrator';
+  const passwordHash = await hashPassword(input.password);
+
+  const created = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(88421002)`);
+
+    const [{ count }] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(users);
+
+    if (count > 0) {
+      throw new ForbiddenError(
+        'An administrator account already exists. Please sign in with your staff credentials.'
+      );
+    }
+
+    let [adminRole] = await tx
+      .select()
+      .from(roles)
+      .where(eq(roles.name, SYSTEM_ROLES.ADMINISTRATOR))
+      .limit(1);
+
+    if (!adminRole) {
+      await seedReferenceData(tx);
+      [adminRole] = await tx
+        .select()
+        .from(roles)
+        .where(eq(roles.name, SYSTEM_ROLES.ADMINISTRATOR))
+        .limit(1);
+    }
+
+    if (!adminRole) {
+      throw new AppError('Administrator role could not be initialized', 500, 'INTERNAL_ERROR');
+    }
+
+    const now = new Date();
+    const [insertedUser] = await tx
+      .insert(users)
+      .values({
+        fullName,
+        email: emailNormalized,
+        passwordHash,
+        roleId: adminRole.id,
+        isActive: true,
+        canOverrideNegativeStock: true,
+        lastLoginAt: now,
+        updatedAt: now,
+      })
+      .returning({
+        id: users.id,
+        email: users.email,
+        roleId: users.roleId,
+        tokenVersion: users.tokenVersion,
+      });
+
+    return insertedUser;
+  });
+
+  await logActivity({
+    userId: created.id,
+    action: 'ADMIN_INITIALIZED',
+    module: 'auth',
+    entityType: 'user',
+    entityId: created.id,
+    entityLabel: created.email,
+    ipAddress,
+  });
+
+  const token = signAccessToken({
+    sub: created.id,
+    roleId: created.roleId,
+    tokenVersion: created.tokenVersion,
+  });
+
+  const user = await getUserProfileWithPermissions(created.id);
   return { token, user };
 }
 

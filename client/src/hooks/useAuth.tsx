@@ -1,6 +1,6 @@
 import { createContext, useContext, useCallback, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { authService, type LoginPayload } from '@/services/authService';
+import { authService, type LoginPayload, type SetupAdminPayload } from '@/services/authService';
 import { setRuntimeDemoMode } from '@/lib/api';
 import type { AuthUser } from '@/types/auth';
 
@@ -9,6 +9,7 @@ interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (payload: LoginPayload) => Promise<AuthUser>;
+  setupAdmin: (payload: SetupAdminPayload) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   hasPermission: (permission: string) => boolean;
@@ -38,6 +39,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const loggedInUser = await authService.login(payload);
       queryClient.setQueryData(['auth', 'me'], loggedInUser);
       return loggedInUser;
+    },
+    [queryClient]
+  );
+
+  const setupAdmin = useCallback(
+    async (payload: SetupAdminPayload) => {
+      const adminUser = await authService.setupAdmin(payload);
+      queryClient.setQueryData(['auth', 'me'], adminUser);
+      return adminUser;
     },
     [queryClient]
   );
@@ -80,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         isAuthenticated: Boolean(user),
         login,
+        setupAdmin,
         logout,
         refreshUser,
         hasPermission,

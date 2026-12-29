@@ -1,6 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "dist",
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "server/src/db/migrations/**"
+    }
+  },
   "rewrites": [
     {
       "source": "/api",
