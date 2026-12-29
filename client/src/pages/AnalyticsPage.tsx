@@ -245,7 +245,7 @@ export function AnalyticsPage() {
 
       {/* Profitability Trajectory */}
       {canFinancial ? (
-        <Card>
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader>
             <CardTitle>Daily Revenue, Gross Profit &amp; Net Profit Trajectory</CardTitle>
             <CardDescription>
@@ -260,7 +260,7 @@ export function AnalyticsPage() {
                 No financial transactions recorded in the selected date window.
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <AreaChart
                   data={financialData.financialTrend}
                   margin={{ top: 10, right: 16, left: 4, bottom: 0 }}
@@ -324,7 +324,7 @@ export function AnalyticsPage() {
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader>
             <CardTitle>Category Revenue &amp; Profit Comparison</CardTitle>
             <CardDescription>Sales performance across grocery categories</CardDescription>
@@ -337,7 +337,7 @@ export function AnalyticsPage() {
                 No category sales data in the selected range.
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <BarChart data={categoryChartData} margin={{ top: 10, right: 12, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} className="stroke-border/60" />
                   <XAxis
@@ -366,7 +366,7 @@ export function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader>
             <CardTitle>Operating Expense Mix</CardTitle>
             <CardDescription>Share of expenses by category</CardDescription>
@@ -385,7 +385,7 @@ export function AnalyticsPage() {
             ) : (
               <div className="grid items-center gap-4 sm:grid-cols-12">
                 <div className="relative h-[260px] sm:col-span-6">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                     <PieChart>
                       <Pie
                         data={expenseChartData}
@@ -444,7 +444,7 @@ export function AnalyticsPage() {
         </Card>
 
         {/* Supplier Procurement Volume & Payables */}
-        <Card>
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader>
             <CardTitle>Supplier Procurement &amp; Payables</CardTitle>
             <CardDescription>Purchased volume vs paid amount by supplier</CardDescription>
@@ -457,7 +457,7 @@ export function AnalyticsPage() {
                 No supplier purchases recorded in this period.
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <BarChart
                   data={supplierSpendData}
                   layout="vertical"

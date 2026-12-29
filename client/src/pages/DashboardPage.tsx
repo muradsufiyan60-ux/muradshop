@@ -368,7 +368,7 @@ export function DashboardPage() {
       {/* Interactive Analytics Graphics */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* 1. Sales Overview (Area Gradient) */}
-        <Card className="overflow-hidden">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
             <div>
               <CardTitle>Sales Overview</CardTitle>
@@ -390,7 +390,7 @@ export function DashboardPage() {
                 No sales recorded in the selected date window.
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <AreaChart data={charts?.trendSeries ?? []} margin={{ top: 10, right: 12, left: 4, bottom: 0 }}>
                   <defs>
                     <linearGradient id="salesRevGrad" x1="0" y1="0" x2="0" y2="1">
@@ -456,7 +456,7 @@ export function DashboardPage() {
         </Card>
 
         {/* 2. Monthly Revenue, Purchases & Gross Profit */}
-        <Card className="overflow-hidden">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
             <div>
               <CardTitle>Monthly Financial Trajectory</CardTitle>
@@ -474,7 +474,7 @@ export function DashboardPage() {
                 No monthly revenue data available yet.
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <BarChart data={charts?.monthlyRevenue ?? []} margin={{ top: 10, right: 12, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} className="stroke-border/60" />
                   <XAxis
@@ -511,7 +511,7 @@ export function DashboardPage() {
         </Card>
 
         {/* 3. Profit & Expense Analysis (ComposedChart) */}
-        <Card className="overflow-hidden">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
             <div>
               <CardTitle>Profit &amp; Expense Analysis</CardTitle>
@@ -534,7 +534,7 @@ export function DashboardPage() {
                 No profit or expense activity recorded yet.
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <ComposedChart data={charts?.trendSeries ?? []} margin={{ top: 10, right: 12, left: 4, bottom: 0 }}>
                   <defs>
                     <linearGradient id="profitAreaGrad" x1="0" y1="0" x2="0" y2="1">
@@ -599,7 +599,7 @@ export function DashboardPage() {
         </Card>
 
         {/* 4. Purchase Trends */}
-        <Card className="overflow-hidden">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
             <div>
               <CardTitle>Purchase Trends</CardTitle>
@@ -619,7 +619,7 @@ export function DashboardPage() {
                 No purchase orders recorded in this window.
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <BarChart data={charts?.trendSeries ?? []} margin={{ top: 10, right: 12, left: 4, bottom: 0 }}>
                   <defs>
                     <linearGradient id="purchaseBarGrad" x1="0" y1="0" x2="0" y2="1">
@@ -669,7 +669,7 @@ export function DashboardPage() {
         </Card>
 
         {/* 5. Best-Selling Products (Interactive Metric Switch) */}
-        <Card className="overflow-hidden">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pb-2">
             <div>
               <CardTitle>Best-Selling Products</CardTitle>
@@ -706,7 +706,7 @@ export function DashboardPage() {
                 Best-selling products will appear once sales are processed.
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <BarChart
                   data={charts.bestSellingProducts}
                   layout="vertical"
@@ -769,7 +769,7 @@ export function DashboardPage() {
         </Card>
 
         {/* 6. Inventory Distribution by Category (Interactive Donut + Breakdown) */}
-        <Card className="overflow-hidden">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader className="pb-2">
             <CardTitle>Inventory Distribution by Category</CardTitle>
             <CardDescription>Stock cost valuation split across parent grocery categories</CardDescription>
@@ -784,7 +784,7 @@ export function DashboardPage() {
             ) : (
               <div className="grid items-center gap-4 sm:grid-cols-12">
                 <div className="relative h-[250px] sm:col-span-6">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                     <PieChart>
                       <Pie
                         data={charts.inventoryByCategory}

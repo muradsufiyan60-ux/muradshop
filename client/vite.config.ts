@@ -16,7 +16,9 @@ export default defineConfig({
         manualChunks: {
           vendor: ['react', 'react-dom', 'react-router-dom', '@tanstack/react-query'],
           charts: ['recharts'],
-          exports: ['jspdf', 'jspdf-autotable', 'xlsx'],
+          jspdf: ['jspdf', 'jspdf-autotable'],
+          xlsx: ['xlsx'],
+          ui: ['lucide-react', '@radix-ui/react-dialog', '@radix-ui/react-select', '@radix-ui/react-tabs', '@radix-ui/react-dropdown-menu'],
         },
       },
     },

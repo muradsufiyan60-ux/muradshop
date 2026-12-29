@@ -469,14 +469,15 @@ export async function runDemoSeed(): Promise<void> {
 
       let batchId: number | null = null;
       if (spec.stock > 0) {
+        const activeBatchQty = spec.sku === 'MS-VEG-001' ? spec.stock - 4 : spec.stock;
         const [batch] = await tx
           .insert(stockBatches)
           .values({
             batchNumber: `BATCH-${spec.sku}`,
             productId: prod.id,
             supplierId: spec.sup,
-            quantityReceived: spec.stock.toFixed(3),
-            quantityRemaining: spec.stock.toFixed(3),
+            quantityReceived: activeBatchQty.toFixed(3),
+            quantityRemaining: activeBatchQty.toFixed(3),
             unitCost: spec.cost.toFixed(2),
             purchaseDate: dateStrOffset(-15),
             expirationDate: spec.expOffset !== null ? dateStrOffset(spec.expOffset) : null,
